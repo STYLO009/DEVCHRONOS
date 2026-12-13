@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "manager": {
+      "type": "string",
+      "enum": [
+        "npm",
+        "pnpm",
+        "yarn",
+        "pip",
+        "uv",
+        "poetry",
+        "cargo",
+        "go",
+        "other"
+      ]
+    },
+    "added": {
+      "default": [],
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "removed": {
+      "default": [],
+      "maxItems": 200,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "lockfileChanged": {
+      "default": false,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "manager"
+  ]
+}

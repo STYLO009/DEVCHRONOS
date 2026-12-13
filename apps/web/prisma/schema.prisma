@@ -1,0 +1,158 @@
+// DevChronos — Milestone 1 schema (see docs/DATA-MODEL.md).
+// Prisma 7: `prisma-client` generator, driver adapter at runtime (@prisma/adapter-pg).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceStatus {
+  active
+  archived
+}
+
+enum ClientKind {
+  vscode
+  chrome
+  cli
+  bridge
+  web
+  desktop
+}
+
+enum SessionOrigin {
+  cli
+  vscode
+  web
+  chrome
+}
+
+enum ActorKind {
+  user
+  client
+  system
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String?
+  createdAt    DateTime  @default(now())
+  lastLoginAt  DateTime?
+  workspaces   Workspace[]
+}
+
+model Workspace {
+  id           String           @id @default(uuid())
+  name         String
+  rootPath     String
+  /// Lowercased, normalized absolute path — uniqueness is per owner and case-folded (Windows).
+  rootPathHash String
+  platform     String
+  status       WorkspaceStatus  @default(active)
+  settings     Json             @default("{}")
+  ownerId      String
+  owner        User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt    DateTime         @default(now())
+  archivedAt   DateTime?
+
+  clients      PairedClient[]
+  pairingCodes PairingCode[]
+  devSessions  DevSession[]
+  events       Event[]
+  auditLogs    AuditLog[]
+
+  @@unique([ownerId, rootPathHash])
+  @@index([rootPathHash])
+}
+
+/// One-time pairing code: only its SHA-256 hash is stored.
+model PairingCode {
+  id          String    @id @default(uuid())
+  codeHash    String    @unique
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  attempts    Int       @default(0)
+  createdAt   DateTime  @default(now())
+}
+
+/// Paired clients (bridge in M1; vscode/chrome/cli in M2). Only the token hash is stored.
+model PairedClient {
+  id          String       @id @default(uuid())
+  clientId    String       @unique
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind        ClientKind
+  displayName String
+  tokenHash   String
+  scopes      Json
+  createdAt   DateTime     @default(now())
+  lastSeenAt  DateTime?
+  revokedAt   DateTime?
+
+  @@index([workspaceId])
+  @@index([tokenHash])
+}
+
+model DevSession {
+  id          String        @id @default(uuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  origin      SessionOrigin
+  title       String?
+  startedAt   DateTime      @default(now())
+  endedAt     DateTime?
+  active      Boolean       @default(true)
+  metadata    Json?
+  events      Event[]
+
+  @@index([workspaceId, startedAt])
+}
+
+/// Append-only event journal (enforced by a DB trigger — see migrations).
+model Event {
+  id            String       @id
+  workspaceId   String
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  sessionId     String?
+  session       DevSession?  @relation(fields: [sessionId], references: [id])
+  ts            DateTime
+  receivedAt    DateTime     @default(now())
+  /// Monotonic insert order — gap detection and replay cursor.
+  seq           BigInt       @default(autoincrement())
+  source        String
+  type          String
+  correlationId String
+  schemaVersion Int
+  payload       Json
+  originClient  String?
+  redacted      Boolean      @default(false)
+
+  @@index([workspaceId, ts])
+  @@index([sessionId, seq])
+  @@index([type])
+  @@index([correlationId])
+}
+
+model AuditLog {
+  id          String     @id @default(uuid())
+  workspaceId String?
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor       String
+  actorKind   ActorKind
+  action      String
+  target      String?
+  argsHash    String?
+  result      String
+  ip          String?
+  ts          DateTime   @default(now())
+
+  @@index([workspaceId, ts])
+}

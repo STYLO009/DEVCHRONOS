@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "process": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "stackExcerpt": {
+      "type": "string",
+      "maxLength": 16384
+    }
+  },
+  "required": [
+    "process",
+    "kind"
+  ]
+}

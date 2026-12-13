@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "extensions/*"
+
+# Build scripts explicitly allowed (pnpm blocks postinstall by default).
+# Keep this list minimal and reviewed — see docs/THREAT-MODEL.md (dependency hygiene).
+allowBuilds:
+  esbuild: true
+  prisma: true
+  "@prisma/engines": true
+
+minimumReleaseAgeExclude:
+  - tsx@4.23.16

@@ -1,0 +1,43 @@
+# Node
+node_modules/
+.next/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Generated Prisma client (recreated by `prisma generate`)
+apps/web/src/generated/
+apps/web/next-env.d.ts
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Python (uv)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Tooling
+.eslintcache
+.turbo/
+playwright-report/
+test-results/
+
+# Local data (bridge snapshots, buffers, logs)
+data/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/

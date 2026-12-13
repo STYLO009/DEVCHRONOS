@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "argv": {
+      "minItems": 1,
+      "maxItems": 64,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      }
+    },
+    "exitCode": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+    },
+    "durationMs": {
+      "type": "number",
+      "minimum": 0
+    },
+    "stderrRef": {
+      "type": "string",
+      "maxLength": 256
+    },
+    "stderrExcerpt": {
+      "type": "string",
+      "maxLength": 16384
+    }
+  },
+  "required": [
+    "argv",
+    "exitCode",
+    "durationMs"
+  ]
+}

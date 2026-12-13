@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "clientId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "vscode",
+        "chrome",
+        "cli",
+        "bridge",
+        "web",
+        "desktop"
+      ]
+    },
+    "displayName": {
+      "type": "string",
+      "maxLength": 128
+    }
+  },
+  "required": [
+    "clientId",
+    "kind",
+    "displayName"
+  ]
+}

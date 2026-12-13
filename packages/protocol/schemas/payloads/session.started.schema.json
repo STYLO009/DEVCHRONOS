@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "origin": {
+      "type": "string",
+      "enum": [
+        "cli",
+        "vscode",
+        "web",
+        "chrome"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "maxLength": 256
+    }
+  },
+  "required": [
+    "origin"
+  ]
+}
