@@ -1,0 +1,123 @@
+# CI — AT-1.1: the full check suite runs on Windows and Linux.
+#
+# Environment facts this relies on (verified against the GitHub Actions runner
+# image readme for Windows Server 2025, image 20261129.346.1):
+#  - windows-latest ships PostgreSQL 17.12 pre-installed: service
+#    `postgresql-x64-17`, PGDATA=C:\PostgreSQL\17\data, user postgres /
+#    password `root`, service stopped+disabled by default.
+#  - ubuntu-latest gets a postgres:17-alpine service container.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ts-linux:
+    name: TS (ubuntu-latest)
+    runs-on: ubuntu-latest
+    env:
+      TEST_DATABASE_URL: postgresql://devchronos:devchronos-local-change-me@127.0.0.1:5432/devchronos_test
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: devchronos
+          POSTGRES_PASSWORD: devchronos-local-change-me
+          POSTGRES_DB: devchronos_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U devchronos"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv (protocol:check runs uvx datamodel-code-generator)
+        run: python -m pip install uv
+      - name: Enable pnpm (pinned via packageManager)
+        run: corepack enable
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint (TypeScript)
+        run: pnpm lint
+      - name: Protocol contract drift check
+        run: pnpm protocol:check
+      - name: Unit + integration tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  ts-windows:
+    name: TS (windows-latest)
+    runs-on: windows-latest
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:root@127.0.0.1:5432/devchronos_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv (protocol:check runs uvx datamodel-code-generator)
+        run: python -m pip install uv
+      - name: Enable pnpm (pinned via packageManager)
+        run: corepack enable
+      - name: Start preinstalled PostgreSQL 17
+        shell: pwsh
+        run: |
+          Set-Service -Name postgresql-x64-17 -StartupType Manual
+          Start-Service -Name postgresql-x64-17
+          $pgBin = "C:\Program Files\PostgreSQL\17\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $pgBin
+          & "$pgBin\pg_isready.exe" -h 127.0.0.1 -p 5432 -U postgres
+          if ($LASTEXITCODE -ne 0) { throw "postgres did not become ready" }
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Lint (TypeScript)
+        run: pnpm lint
+      - name: Protocol contract drift check
+        run: pnpm protocol:check
+      - name: Unit + integration tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+
+  python:
+    name: Python (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install uv
+      - name: Sync Python workspace (locked)
+        run: uv sync --frozen
+      - name: Lint (Python)
+        run: uv run ruff check .
+      - name: Python tests
+        run: uv run pytest -q

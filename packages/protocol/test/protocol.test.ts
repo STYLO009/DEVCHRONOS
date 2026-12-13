@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { execSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
   EventBatch,
   isKnownEventType,
@@ -115,4 +116,81 @@ describe("generated JSON Schema drift (AT-1.9)", () => {
     const current = buildSchemas().get("envelope.schema.json")!;
     expect(JSON.stringify(tampered, null, 2) + "\n").not.toBe(current);
   });
+});
+
+/**
+ * AT-1.9 end-to-end: the real `protocol:check` chain (gen + gen:py + git diff)
+ * must FAIL when the zod source drifts from the committed generated artifacts,
+ * and the tree must be restored afterwards. Runs sequentially in this file so it
+ * cannot race the on-disk schema assertions above.
+ */
+describe("protocol:check gate (AT-1.9)", () => {
+  const protocolDir = resolve(SCHEMAS_DIR, "..");
+  const envelopeSrc = join(protocolDir, "src", "envelope.ts");
+
+  it(
+    "check fails on source/generated drift and passes again after restore",
+    () => {
+      const original = readFileSync(envelopeSrc, "utf8");
+
+      // Was the generated state clean before we started? (avoid false positives
+      // when a developer has legitimate uncommitted schema work in the tree)
+      let baselineClean = true;
+      try {
+        execSync("git diff --exit-code -- schemas py", { cwd: protocolDir, stdio: "pipe" });
+      } catch {
+        baselineClean = false;
+      }
+
+      // Benign schema change: a new optional envelope field.
+      const mutated = original.replace(
+        "redacted: z.boolean(),",
+        'redacted: z.boolean(),\n  driftProbe: z.string().optional(), // AT-1.9 negative control',
+      );
+      expect(mutated, "anchor for drift mutation not found in envelope.ts").not.toBe(original);
+
+      let checkFailed = false;
+      let output: string;
+      try {
+        writeFileSync(envelopeSrc, mutated);
+        output = execSync("pnpm check", {
+          cwd: protocolDir,
+          encoding: "utf8",
+          stdio: "pipe",
+          timeout: 180_000,
+        });
+      } catch (error) {
+        checkFailed = true;
+        const e = error as { stdout?: string; stderr?: string };
+        output = `${e.stdout ?? ""}${e.stderr ?? ""}`;
+      } finally {
+        // Always restore source and regenerate artifacts from it.
+        writeFileSync(envelopeSrc, original);
+        execSync("pnpm gen && pnpm gen:py", {
+          cwd: protocolDir,
+          encoding: "utf8",
+          stdio: "pipe",
+          timeout: 180_000,
+        });
+      }
+
+      expect(checkFailed, `pnpm check should have failed on drift. output:\n${output}`).toBe(
+        true,
+      );
+
+      // Positive control after restore: on-disk schemas match the zod source…
+      for (const [rel, content] of buildSchemas()) {
+        expect(readFileSync(join(SCHEMAS_DIR, rel), "utf8"), `restored drift in ${rel}`).toBe(
+          content,
+        );
+      }
+      // …and, if the tree started clean, the git-level gate passes again.
+      if (baselineClean) {
+        expect(() =>
+          execSync("git diff --exit-code -- schemas py", { cwd: protocolDir, stdio: "pipe" }),
+        ).not.toThrow();
+      }
+    },
+    240_000,
+  );
 });

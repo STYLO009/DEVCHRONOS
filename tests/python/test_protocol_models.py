@@ -3,9 +3,8 @@
 import uuid
 
 import pytest
-from pydantic import ValidationError
-
 from devchronos_protocol import EventEnvelope, EventMeta
+from pydantic import ValidationError
 
 
 def make_event(**overrides):

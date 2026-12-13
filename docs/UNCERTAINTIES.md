@@ -4,15 +4,13 @@ Identified 2026-12-13 during environment inspection. Each item: impact, current
 mitigation, and what would resolve it. **Do not silently close an entry** — move it to
 `docs/DECISIONS.md` with rationale when resolved.
 
-## U-1 — Data-store provisioning on this machine (BLOCKER for M1)
-- **Fact:** Docker CLI v29.8.0 is installed but the Docker Desktop daemon is **not
-  running** (no `docker info`). No local PostgreSQL/Qdrant detected.
-- **Impact:** Compose-based Postgres + Qdrant cannot start until the daemon runs (or
-  alternatives are chosen). Blocks AT-1.x integration tests.
-- **Options:** (a) user starts Docker Desktop → compose up (spec-aligned), (b) install
-  native Windows Postgres + Qdrant binaries, (c) dev-only embedded substitutes — rejected
-  (would violate "no simulated functionality" for integration tests).
-- **Resolution needed:** user decision before M1 implementation begins.
+## U-1 — Data-store provisioning on this machine — **RESOLVED 2026-12-13 → ADR-0014**
+- **Fact:** Docker CLI v29.8.0 is installed but the Docker Desktop daemon was not
+  running at inspection time. No local PostgreSQL/Qdrant detected.
+- **Resolution:** user approved Docker Desktop + Compose (option a). Docker Desktop
+  started this session; `devchronos-postgres` (127.0.0.1:5435) and `devchronos-qdrant`
+  (127.0.0.1:6336/6337) are up and healthy (verified with `pg_isready` + Qdrant REST).
+  See ADR-0014 for the port choices (machine-local conflicts with other projects).
 
 ## U-2 — LLM capability for the diagnostic workflow
 - **Fact:** Ollama 0.40.22 running with `qwen2.5:3b` (tools-capable, 32K ctx) and

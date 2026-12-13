@@ -44,7 +44,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["**/scripts/**/*.ts", "**/eslint.config.mjs"],
+    files: ["**/scripts/**/*.ts", "**/*.mjs", "**/eslint.config.mjs"],
     rules: { "no-console": "off" },
   },
 );

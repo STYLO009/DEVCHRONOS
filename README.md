@@ -4,9 +4,9 @@ Local-first, agentic AI developer ecosystem: cross-platform developer intelligen
 persistent development memory (DevTime), automated failure investigation, approved
 execution, verification, and selective state restoration.
 
-> **Status: planning complete, implementation not started.** See `TASKS.md` for the
-> current milestone and real test results. Nothing in this repository claims to work
-> until `TASKS.md` says its acceptance tests passed.
+> **Status: Milestone 1 (Foundation) implemented.** See `TASKS.md` for the current
+> milestone and real test results. Nothing in this repository claims to work until
+> `TASKS.md` says its acceptance tests passed.
 
 ## What it is (and is not)
 
@@ -53,9 +53,10 @@ docs                   Architecture, data model, protocol, threat model, milesto
 
 ## Toolchain (verified 2026-12-13 on this machine)
 
-- Node 24.18, npm 11.16, corepack (pnpm via `packageManager` pin), Git 2.55
+- Node 24.18, npm 11.16, pnpm 12.29 (pinned via `packageManager`), Git 2.55
 - Python 3.12/3.13/3.14 via `py` launcher, `uv` 0.11.32
-- Docker CLI 29.8 (**daemon not running** — see `docs/UNCERTAINTIES.md` U-1)
+- Docker Desktop 29.8 — Postgres 17 (`127.0.0.1:5435`) + Qdrant (`127.0.0.1:6336/6337`)
+  containers (U-1 resolved, ADR-0014; ports offset to avoid machine-local conflicts)
 - Ollama 0.40.22 with `qwen2.5:3b`, `qwen2.5-coder`
 - VS Code 1.150
 
@@ -64,8 +65,39 @@ an ADR entry.
 
 ## Quickstart
 
-_Not available yet — Milestone 1 will add the real quickstart here (compose up,
-`pnpm install`, migrate, register, pair a client)._
+Prerequisites: Node 24+, pnpm (`corepack enable`), Python 3.12+, `uv`, Docker Desktop.
+
+```bash
+# 1. Data stores (loopback-only). Copy infrastructure/.env.example to .env first
+#    if you have not — ports/credentials live there (ADR-0014).
+docker compose --env-file .env -f infrastructure/docker-compose.yml up -d
+
+# 2. JS + Python dependencies
+pnpm install
+uv sync
+
+# 3. Web app environment (apps/web/.env — gitignored)
+#    DATABASE_URL=postgresql://devchronos:<password>@127.0.0.1:5435/devchronos
+#    AUTH_SECRET=<openssl rand -base64 32>
+
+# 4. Database schema
+pnpm --filter @devchronos/web exec prisma migrate deploy
+
+# 5. Run the web app → http://127.0.0.1:3000 → register → create a workspace
+pnpm --filter @devchronos/web dev
+
+# 6. Pair the local bridge (generate a pairing code in the UI first)
+uv run devchronos-bridge pair --code XXXX-XXXX-XXXX
+uv run devchronos-bridge serve        # loopback-only event capture on :7749
+```
+
+Checks (what CI runs on Windows + Linux):
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test && pnpm build
+pnpm protocol:check        # zod → JSON Schema/pydantic drift gate
+uv run pytest && uv run ruff check .
+```
 
 ## Development principles
 
