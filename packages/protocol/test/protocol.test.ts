@@ -106,7 +106,7 @@ describe("generated JSON Schema drift (AT-1.9)", () => {
     expect(expected.size).toBeGreaterThan(10);
     for (const [rel, content] of expected) {
       const onDisk = readFileSync(join(SCHEMAS_DIR, rel), "utf8");
-      expect(onDisk, `drift detected in ${rel} — run: pnpm gen`).toBe(content);
+      expect(onDisk, `drift detected in ${rel} — run: bun run gen`).toBe(content);
     }
   });
 
@@ -153,7 +153,7 @@ describe("protocol:check gate (AT-1.9)", () => {
       let output: string;
       try {
         writeFileSync(envelopeSrc, mutated);
-        output = execSync("pnpm check", {
+        output = execSync("bun run check", {
           cwd: protocolDir,
           encoding: "utf8",
           stdio: "pipe",
@@ -166,7 +166,7 @@ describe("protocol:check gate (AT-1.9)", () => {
       } finally {
         // Always restore source and regenerate artifacts from it.
         writeFileSync(envelopeSrc, original);
-        execSync("pnpm gen && pnpm gen:py", {
+        execSync("bun run gen && bun run gen:py", {
           cwd: protocolDir,
           encoding: "utf8",
           stdio: "pipe",
@@ -174,7 +174,7 @@ describe("protocol:check gate (AT-1.9)", () => {
         });
       }
 
-      expect(checkFailed, `pnpm check should have failed on drift. output:\n${output}`).toBe(
+      expect(checkFailed, `bun run check should have failed on drift. output:\n${output}`).toBe(
         true,
       );
 

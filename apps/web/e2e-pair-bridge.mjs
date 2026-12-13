@@ -197,6 +197,21 @@ try {
 
   console.log("\nFULL-STACK BRIDGE E2E PASSED (AT-1.3 / AT-1.6 / AT-1.8 sync path)");
 } finally {
-  if (bridgeProc) bridgeProc.kill();
+  if (bridgeProc) {
+    // On Windows the spawn uses shell:true, so bridgeProc.pid is the cmd
+    // wrapper — a plain kill() leaves `uv run` + python alive holding the
+    // inherited stdio pipes, and the process never exits. Kill the whole tree.
+    try {
+      if (process.platform === "win32") {
+        execFileSync("taskkill", ["/pid", String(bridgeProc.pid), "/T", "/F"], {
+          stdio: "ignore",
+        });
+      } else {
+        bridgeProc.kill("SIGKILL");
+      }
+    } catch {
+      /* already dead */
+    }
+  }
   rmSync(dataDir, { recursive: true, force: true });
 }

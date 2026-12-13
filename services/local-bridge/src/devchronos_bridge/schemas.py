@@ -22,14 +22,14 @@ import jsonschema
 from devchronos_protocol import EventEnvelope
 from pydantic import ValidationError as PydanticValidationError
 
-_REPO_MARKER = "pnpm-workspace.yaml"
+_REPO_MARKER = "bun.lock"
 _SCHEMA_DIR = Path("packages") / "protocol" / "schemas"
 _TRAVERSAL_KEY = "relPath"
 _DRIVE_RE = re.compile(r"^[A-Za-z]:")
 
 
 def find_repo_root(start: Path | None = None) -> Path:
-    """Walk up from `start` (default: this file) until pnpm-workspace.yaml."""
+    """Walk up from `start` (default: this file) until bun.lock (repo root)."""
     candidates: list[Path] = []
     if start is not None:
         candidates.append(Path(start))

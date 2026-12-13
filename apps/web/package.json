@@ -7,9 +7,10 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "prisma generate && tsc -p tsconfig.json",
-    "test": "node scripts/deploy-test-migrations.mjs && vitest run",
+    "test": "bun scripts/deploy-test-migrations.mjs && vitest run",
     "test:only": "vitest run",
-    "smoke": "node e2e-smoke.mjs"
+    "migrate:deploy": "prisma migrate deploy",
+    "smoke": "bun e2e-smoke.mjs"
   },
   "dependencies": {
     "@devchronos/protocol": "workspace:*",

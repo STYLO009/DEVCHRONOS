@@ -150,7 +150,7 @@ const event = {
   correlationId: crypto.randomUUID(),
   schemaVersion: 1,
   payload: {
-    argv: ["pnpm", "test"],
+    argv: ["bun", "run", "test"],
     exitCode: 1,
     durationMs: 1234,
     stderrExcerpt: "FAILED tests=3 API_KEY=abcdef123456",

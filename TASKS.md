@@ -8,6 +8,8 @@ Rule: a task is "done" only with recorded real check output (paste command + res
 ## Current status
 
 - **Phase:** implementation — Milestone 1 (Foundation) code complete, gate green locally.
+- **Toolchain:** **Bun 1.4.2** (package manager + script runner, ADR-0015); Node 24
+  remains the runtime for Next/Prisma/Vitest. pnpm removed.
 - **Current milestone:** M1 — Foundation. All AT-1.x verified except **AT-1.1**, whose
   CI workflow is authored but has never executed (no git remote yet).
 - **Next actionable task:** (a) create a git remote and push so CI actually runs
@@ -155,6 +157,70 @@ start M2 (first vertical integration slice).
 
 ---
 
+### Session 3 — 2026-12-13 — Toolchain migration: pnpm → Bun (ADR-0015)
+
+**User decision:** full migration to Bun (option chosen over staying on pnpm).
+
+**What changed:**
+- Root `package.json`: `packageManager: bun@1.4.2`, `workspaces` field (replaces
+  `pnpm-workspace.yaml`), `trustedDependencies: [esbuild, prisma, @prisma/engines]`
+  (mirrors the old pnpm `allowBuilds` list — dependency hygiene kept), scripts now
+  `bun run --workspaces --if-present …` / `bun run --filter …`.
+- `pnpm-lock.yaml` + `pnpm-workspace.yaml` deleted; **`bun.lock`** generated and committed.
+- `apps/web` / `packages/protocol` scripts: `bun run …`, repo-owned `.mjs` invoked
+  with `bun`; new `migrate:deploy` script (replaces `pnpm --filter … exec prisma …`).
+- AT-1.9 negative test now shells out to `bun run check` / `bun run gen`.
+- CI (AT-1.1): `oven-sh/setup-bun@v2` (bun-version 1.4.2), `bun install --frozen-lockfile`,
+  `bun run …` in both TS jobs (python job unchanged).
+- Docs: README quickstart/toolchain, AGENTS.md stack + workflow, ARCHITECTURE.md tree.
+
+**Three real issues found by running the gate (all fixed, none hand-waved):**
+1. `next build` failed — **Bun auto-loads `.env` into script environments (pnpm did
+   not)** and `apps/web/.env` contained `NODE_ENV=development`; removed the line
+   (Next.js sets NODE_ENV itself). Root cause confirmed with `bun -e`.
+2. Bridge regression — `schemas.py` found the repo root via the marker file
+   `pnpm-workspace.yaml` (deleted in the migration) → **10 pytest failures**
+   (`no payload schema for event type …`). Marker is now `bun.lock`.
+3. E2E teardown — `spawn(shell:true)` + plain `kill()` killed only the cmd wrapper;
+   `uv run` + python grandchild survived holding the stdio pipes and the script never
+   exited (observed 13-min wedge). Fixed with `taskkill /PID … /T /F` tree kill.
+
+**Runtime probe (recorded in ADR-0015):** `bun --bun run test` (Bun as runtime for
+everything) → web 42/42 passed but AT-1.9 failed: nested `bun run gen` aborted with
+`preload not found ".../tsx/dist/loader.mjs"` (Bun + tsx nested-preload edge).
+**`--bun` not adopted** — Node 24 stays the script runtime; probe left zero tree
+damage (verified: no `driftProbe` residue, `schemas/`+`py/` untouched).
+
+**Final gate (real output, after ALL changes):**
+
+```
+bun install            → 320 packages installed, lockfile saved (48.97s)
+bun run lint           → LINT: 0
+bun run typecheck      → TYPECHECK: 0
+bun run test           → protocol 13/13 + web 42/42, exit 0   TEST: 0
+bun run build          → BUILD: 0
+bun run protocol:check → PROTOCOL-CHECK: 0
+uv run pytest -q       → 58 passed, 1 warning in 7.64s   PYTEST: 0
+uv run ruff check .    → All checks passed!              RUFF: 0
+```
+
+**E2E re-run under Bun runtime:**
+- `bun apps/web/e2e-smoke.mjs` → **14/14 checks passed**.
+- `bun apps/web/e2e-pair-bridge.mjs` → **11/11 checks passed**, exit 0,
+  **self-terminating** (no stray 7799 listener, no manual cleanup) after the
+  tree-kill fix; journal verified via SQL (event present, `redacted=t`).
+
+**Known trade-off (ADR-0015):** pnpm's `minimumReleaseAge` supply-chain age gate has
+no Bun equivalent — mitigated by `bun.lock` integrity pins + `--frozen-lockfile` CI +
+review-gated dependency changes.
+
+**AT-1.1 status unchanged:** workflow now written for Bun but still **never executed**
+(no git remote). Local verification only, Windows.
+
+**Next session:** unchanged — remote + push → CI green (AT-1.1) → close M1 → M2.
+
+---
+
 ## Milestone checklist (from docs/MILESTONES.md)
 
 - [ ] M1 Foundation — AT-1.1 … AT-1.10 — **AT-1.2 … AT-1.10 green; AT-1.1 pending first CI run (no remote)**
@@ -165,6 +231,25 @@ start M2 (first vertical integration slice).
 - [ ] M6 Production hardening — AT-6.1 … AT-6.6
 
 ## Test results
+
+**Session 3 — 2026-12-13 (Bun migration final gate, all real runs):**
+
+```
+bun install            → 320 packages, bun.lock saved (48.97s)
+bun run lint           → exit 0
+bun run typecheck      → exit 0
+bun run test           → protocol 13/13 + web 42/42, exit 0
+bun run build          → exit 0 (Next.js 16.5.1)
+bun run protocol:check → exit 0
+uv run pytest -q       → 58 passed (52 bridge + 6 protocol)
+uv run ruff check .    → All checks passed!
+bun e2e-smoke.mjs      → 14/14 checks (Bun runtime)
+bun e2e-pair-bridge.mjs→ 11/11 checks (Bun runtime, clean self-exit)
+```
+
+Interim during migration: 10 pytest failures (repo-root marker) and 1 build failure
+(`NODE_ENV` via Bun `.env` auto-load) — both diagnosed, fixed, re-verified above.
+Probe: `bun --bun run test` not adopted (tsx nested-preload failure; ADR-0015).
 
 **Session 2 — 2026-12-13 (final gate, all real runs):**
 
@@ -185,6 +270,11 @@ e2e-pair-bridge.mjs  → 11/11 checks (API + real bridge CLI + loopback server +
 
 ## Architectural decisions this session
 
+- **ADR-0015** JS toolchain migrated pnpm → Bun 1.4.2 (package manager + script
+  runner; Node 24 stays the runtime for Next/Prisma/Vitest — `bun --bun` probe
+  failed on tsx nested preload). `trustedDependencies` mirrors old `allowBuilds`;
+  `minimumReleaseAge` gate lost (documented mitigation); repo-root marker in the
+  bridge is now `bun.lock`.
 - **ADR-0012** Prisma 7: `prisma7.config.ts` + `dotenv/config`, `prisma-client`
   generator → `src/generated/prisma`, `@prisma/adapter-pg` driver adapter.
 - **ADR-0013** Append-only journal via BEFORE trigger; purge only with session GUC

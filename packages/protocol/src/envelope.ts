@@ -3,7 +3,7 @@
  * boundaries (extension → bridge → API → journal → AI).
  *
  * Source of truth: this file (zod). JSON Schema and Python models are generated
- * from it (`pnpm gen`); drift fails `pnpm check` / CI. Human reference:
+ * from it (`bun run gen`); drift fails `bun run check` / CI. Human reference:
  * docs/EVENT-PROTOCOL.md.
  */
 import { z } from "zod";

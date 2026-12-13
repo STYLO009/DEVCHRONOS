@@ -124,3 +124,38 @@ deprecated`. Decision date + decider recorded. Uncertainties live in
   CI runner instead uses its preinstalled PostgreSQL 17 (see `.github/workflows/ci.yml`
   header for the verified runner-image facts). Compose must be running before
   integration tests (`docker compose up -d`).
+
+## ADR-0015 — JS toolchain migrated from pnpm to Bun (package manager + script runner)
+- **Date:** 2026-12-13 · **Status:** accepted (user decision)
+- **Decision:** Bun 1.4.2 replaces pnpm 12.29.0 as package manager and script runner:
+  `workspaces` field in the root `package.json` (replaces `pnpm-workspace.yaml`),
+  `bun.lock` (replaces `pnpm-lock.yaml`), `packageManager: bun@1.4.2`, scripts use
+  `bun run --workspaces --if-present` / `bun run --filter`, CI uses
+  `oven-sh/setup-bun@v2` + `bun install --frozen-lockfile`. **Node 24 remains the
+  runtime for toolchain binaries** (Next, Prisma CLI, Vitest, tsc): `bun run` executes
+  script bins via their `node` shebangs; repo-owned `.mjs` scripts run under the Bun
+  runtime directly (`bun script.mjs`), proven by the E2E runs.
+- **Consequences:**
+  - `trustedDependencies: [esbuild, prisma, @prisma/engines]` mirrors the former
+    pnpm `allowBuilds` list — the dependency-hygiene rule in THREAT-MODEL.md is kept.
+  - **Lost:** pnpm's `minimumReleaseAge` supply-chain age gate (Bun has no
+    equivalent). Mitigations: `bun.lock` pins exact versions with integrity hashes,
+    CI installs `--frozen-lockfile`, dependency changes stay review-gated in PRs.
+  - **Behavioral difference found and fixed:** Bun auto-loads `.env` into script
+    environments (pnpm did not). `apps/web/.env` contained `NODE_ENV=development`,
+    which made `next build` refuse to run — the line was removed (Next.js sets
+    NODE_ENV itself for dev and build).
+  - **Repo-root marker:** the bridge located the repo by finding
+    `pnpm-workspace.yaml` (`schemas.py`); after the migration that file no longer
+    exists, so the marker is now `bun.lock`. Caught by `uv run pytest` (10 failures)
+    and fixed before commit.
+  - Verification: the full gate (typecheck/lint/test/build/protocol:check/pytest/ruff)
+    and both E2Es were re-run under the Bun toolchain — real output in TASKS.md
+    session 3. The AT-1.9 negative test now shells out to `bun run check`.
+  - **Runtime probe:** `bun --bun run test` (Bun as the runtime for *everything*) →
+    web 42/42 passed, but the AT-1.9 test failed in its restore step: nested
+    `bun run gen` aborted with `preload not found ".../tsx/dist/loader.mjs"`
+    (Bun + tsx preload resolution in nested invocations). Therefore `--bun` is
+    **not** adopted; Node 24 stays the script runtime and Bun is the
+    package manager/runner. Probe caused no tree damage (verified: no `driftProbe`
+    residue, `schemas/`+`py/` untouched).

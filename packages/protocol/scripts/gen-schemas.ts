@@ -1,6 +1,6 @@
 /**
  * Generates JSON Schema files (schemas/) from the zod contracts in src/.
- * Run via `pnpm gen`; `pnpm check` regenerates and fails on any drift (CI).
+ * Run via `bun run gen`; `bun run check` regenerates and fails on any drift (CI).
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

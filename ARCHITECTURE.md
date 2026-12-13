@@ -78,7 +78,7 @@ training on unverified AI output.
 ```
 DevChronos/
 ├─ AGENTS.md  README.md  ARCHITECTURE.md  TASKS.md
-├─ package.json  pnpm-workspace.yaml  pnpm-lock.yaml  tsconfig.base.json
+├─ package.json  bun.lock  tsconfig.base.json
 ├─ pyproject.toml            # uv workspace: services/local-bridge, packages/cli
 ├─ .github/workflows/ci.yml
 ├─ apps/

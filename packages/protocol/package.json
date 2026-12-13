@@ -12,7 +12,7 @@
   "scripts": {
     "gen": "tsx scripts/gen-schemas.ts",
     "gen:py": "uvx datamodel-code-generator==0.111.0 --input schemas/envelope.schema.json --input-file-type jsonschema --output py/src/devchronos_protocol/envelope_models.py --target-python-version 3.12 --output-model-type pydantic_v2.BaseModel --no-snake-case-field --class-name EventEnvelope --disable-timestamp --preset standard-py312-20261208",
-    "check": "pnpm gen && pnpm gen:py && git diff --exit-code -- schemas py",
+    "check": "bun run gen && bun run gen:py && git diff --exit-code -- schemas py",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json"
   },

@@ -3,7 +3,7 @@
  *
  * zod schemas here are the canonical definitions; JSON Schema files under
  * `schemas/` and Python models under `py/` are generated from them
- * (`pnpm gen`). Never edit generated files by hand.
+ * (`bun run gen`). Never edit generated files by hand.
  */
 export * from "./envelope";
 export * from "./payloads";

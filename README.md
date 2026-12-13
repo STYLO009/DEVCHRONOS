@@ -53,7 +53,7 @@ docs                   Architecture, data model, protocol, threat model, milesto
 
 ## Toolchain (verified 2026-12-13 on this machine)
 
-- Node 24.18, npm 11.16, pnpm 12.29 (pinned via `packageManager`), Git 2.55
+- Node 24.18, npm 11.16, Bun 1.4.2 (pinned via `packageManager`), Git 2.55
 - Python 3.12/3.13/3.14 via `py` launcher, `uv` 0.11.32
 - Docker Desktop 29.8 — Postgres 17 (`127.0.0.1:5435`) + Qdrant (`127.0.0.1:6336/6337`)
   containers (U-1 resolved, ADR-0014; ports offset to avoid machine-local conflicts)
@@ -65,7 +65,7 @@ an ADR entry.
 
 ## Quickstart
 
-Prerequisites: Node 24+, pnpm (`corepack enable`), Python 3.12+, `uv`, Docker Desktop.
+Prerequisites: Node 24+, Bun 1.4+ (`bun install`), Python 3.12+, `uv`, Docker Desktop.
 
 ```bash
 # 1. Data stores (loopback-only). Copy infrastructure/.env.example to .env first
@@ -73,7 +73,7 @@ Prerequisites: Node 24+, pnpm (`corepack enable`), Python 3.12+, `uv`, Docker De
 docker compose --env-file .env -f infrastructure/docker-compose.yml up -d
 
 # 2. JS + Python dependencies
-pnpm install
+bun install
 uv sync
 
 # 3. Web app environment (apps/web/.env — gitignored)
@@ -81,10 +81,10 @@ uv sync
 #    AUTH_SECRET=<openssl rand -base64 32>
 
 # 4. Database schema
-pnpm --filter @devchronos/web exec prisma migrate deploy
+bun run --filter @devchronos/web migrate:deploy
 
 # 5. Run the web app → http://127.0.0.1:3000 → register → create a workspace
-pnpm --filter @devchronos/web dev
+bun run --filter @devchronos/web dev
 
 # 6. Pair the local bridge (generate a pairing code in the UI first)
 uv run devchronos-bridge pair --code XXXX-XXXX-XXXX
@@ -94,8 +94,8 @@ uv run devchronos-bridge serve        # loopback-only event capture on :7749
 Checks (what CI runs on Windows + Linux):
 
 ```bash
-pnpm typecheck && pnpm lint && pnpm test && pnpm build
-pnpm protocol:check        # zod → JSON Schema/pydantic drift gate
+bun run typecheck && bun run lint && bun run test && bun run build
+bun run protocol:check    # zod → JSON Schema/pydantic drift gate
 uv run pytest && uv run ruff check .
 ```
 

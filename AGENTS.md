@@ -43,7 +43,9 @@ Hard rules:
   qdrant-client, Typer (CLI), structlog, psutil, pytest.
 - LLM access is provider-independent: OpenAI-compatible HTTP with configurable
   `base_url` (Ollama local by default; OpenRouter-compatible providers optional).
-- pnpm workspaces for TS; `uv` for Python; Docker Compose for Postgres/Qdrant;
+- Bun workspaces for TS (`bun install`, lockfile `bun.lock`, pinned via
+  `packageManager`; Node 24 remains the runtime for Next/Prisma/Vitest — see
+  ADR-0015); `uv` for Python; Docker Compose for Postgres/Qdrant;
   GitHub Actions for CI; Vitest/Pytest/Playwright for tests.
 
 ## 3. Repository conventions
@@ -101,7 +103,7 @@ before any advanced milestone starts.
 
 1. Read `TASKS.md` and pick the top unfinished task for the current milestone.
 2. Implement the smallest complete slice; add tests in the same change.
-3. Run: `pnpm typecheck && pnpm lint && pnpm test` and `uv run pytest` (relevant
-   projects), plus `pnpm build` for web. Record actual output.
+3. Run: `bun run typecheck && bun run lint && bun run test` and `uv run pytest` (relevant
+   projects), plus `bun run build` for web. Record actual output.
 4. Update `TASKS.md` and, if decisions changed, `docs/DECISIONS.md`.
 5. Stop at milestone gates — do not scaffold the next milestone early.
